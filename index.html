@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Whispers in the Dark - Psychological Horror Detective Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(45deg, #0a0e27, #1a1f3a);
+            color: #2eff00;
+            text-shadow: 0 0 10px #2eff00;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            z-index: 9999;
+        }
+
+        .flicker {
+            animation: flicker 0.15s infinite;
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.97; }
+        }
+
+        .glitch {
+            animation: glitch 0.3s infinite;
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        .screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+        }
+
+        .screen.hidden {
+            display: none;
+        }
+
+        /* Start Screen */
+        .start-screen {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0d1b2a 100%);
+            text-align: center;
+            padding: 40px;
+            max-width: 600px;
+        }
+
+        .start-screen h1 {
+            font-size: 3em;
+            color: #ff1744;
+            text-shadow: 0 0 20px #ff1744, 0 0 40px #ff1744;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { text-shadow: 0 0 20px #ff1744, 0 0 40px #ff1744; }
+            50% { text-shadow: 0 0 40px #ff1744, 0 0 80px #ff1744; }
+        }
+
+        .start-screen p {
+            font-size: 1.1em;
+            margin: 20px 0;
+            color: #2eff00;
+        }
+
+        .start-screen .subtitle {
+            font-size: 0.9em;
+            color: #888;
+            margin: 30px 0;
+        }
+
+        button {
+            background: linear-gradient(45deg, #ff1744, #d32f2f);
+            color: #fff;
+            border: 2px solid #ff1744;
+            padding: 15px 40px;
+            font-size: 1.2em;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            margin: 10px;
+            transition: all 0.3s ease;
+            text-shadow: 0 0 5px #000;
+        }
+
+        button:hover {
+            box-shadow: 0 0 20px #ff1744;
+            transform: scale(1.05);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* Game Screen */
+        .game-screen {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            width: 100%;
+            height: 100%;
+            max-width: 1400px;
+            background: rgba(10, 14, 39, 0.8);
+            border: 3px solid #2eff00;
+            box-shadow: 0 0 30px #2eff00, inset 0 0 30px rgba(46, 255, 0, 0.1);
+        }
+
+        .panel {
+            background: linear-gradient(135deg, #0a0e27, #1a1f3a);
+            border: 2px solid #2eff00;
+            padding: 20px;
+            box-shadow: 0 0 15px rgba(46, 255, 0, 0.3);
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .panel h2 {
+            color: #ff1744;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px #ff1744;
+            border-bottom: 1px solid #2eff00;
+            padding-bottom: 10px;
+        }
+
+        .location-title {
+            font-size: 1.3em;
+            color: #2eff00;
+            margin-bottom: 15px;
+            text-shadow: 0 0 5px #2eff00;
+        }
+
+        .location-description {
+            color: #aaa;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            font-size: 0.95em;
+        }
+
+        .atmosphere {
+            background: rgba(255, 23, 68, 0.1);
+            border-left: 3px solid #ff1744;
+            padding: 10px;
+            margin: 15px 0;
+            font-size: 0.9em;
+            color: #ff9999;
+        }
+
+        .puzzle-container {
+            background: rgba(46, 255, 0, 0.05);
+            border: 1px solid #2eff00;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 3px;
+        }
+
+        .puzzle-title {
+            color: #ffff00;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .puzzle-text {
+            color: #aaa;
+            margin-bottom: 10px;
+        }
+
+        .puzzle-input {
+            width: 100%;
+            padding: 8px;
+            background: #0a0e27;
+            border: 1px solid #2eff00;
+            color: #2eff00;
+            font-family: 'Courier New', monospace;
+            margin: 8px 0;
+            text-shadow: 0 0 5px #2eff00;
+        }
+
+        .puzzle-input::placeholder {
+            color: #666;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .button-group button {
+            flex: 1;
+            padding: 8px 15px;
+            font-size: 0.9em;
+        }
+
+        .artifact {
+            background: linear-gradient(135deg, #ff6f00, #ffb74d);
+            border: 2px solid #ff9800;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 3px;
+            color: #000;
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(255, 152, 0, 0.5);
+            animation: artifact-glow 2s infinite;
+        }
+
+        @keyframes artifact-glow {
+            0%, 100% { box-shadow: 0 0 10px #ff9800; }
+            50% { box-shadow: 0 0 20px #ff9800; }
+        }
+
+        .inventory-list {
+            background: rgba(10, 14, 39, 0.6);
+            border: 1px dashed #2eff00;
+            padding: 15px;
+            margin: 10px 0;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .inventory-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: rgba(46, 255, 0, 0.1);
+            border-left: 3px solid #2eff00;
+            color: #2eff00;
+            font-size: 0.9em;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .stat-box {
+            background: rgba(46, 255, 0, 0.1);
+            border: 1px solid #2eff00;
+            padding: 10px;
+            text-align: center;
+            border-radius: 3px;
+        }
+
+        .stat-label {
+            color: #888;
+            font-size: 0.85em;
+        }
+
+        .stat-value {
+            color: #2eff00;
+            font-size: 1.5em;
+            font-weight: bold;
+            text-shadow: 0 0 5px #2eff00;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #2eff00;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #2eff00, #00ff88);
+            width: 0%;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px #2eff00;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 23, 68, 0.9);
+            border: 2px solid #ff1744;
+            color: #fff;
+            padding: 15px 20px;
+            border-radius: 3px;
+            z-index: 1000;
+            animation: slide-in 0.3s ease;
+            max-width: 300px;
+            text-shadow: 0 0 5px #000;
+        }
+
+        @keyframes slide-in {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .notification.success {
+            background: rgba(46, 255, 0, 0.9);
+            border-color: #2eff00;
+            color: #000;
+            text-shadow: 0 0 5px #2eff00;
+        }
+
+        /* Game Over Screen */
+        .game-over-screen {
+            background: linear-gradient(135deg, #0a0e27 0%, #2a0a0a 100%);
+            text-align: center;
+            padding: 40px;
+            max-width: 600px;
+            border: 3px solid #ff1744;
+        }
+
+        .game-over-screen h1 {
+            font-size: 3em;
+            color: #ff1744;
+            text-shadow: 0 0 20px #ff1744;
+            margin-bottom: 30px;
+        }
+
+        .end-stats {
+            background: rgba(46, 255, 0, 0.1);
+            border: 2px solid #2eff00;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .end-stats p {
+            margin: 10px 0;
+            color: #2eff00;
+        }
+
+        .ending-text {
+            color: #ff9999;
+            font-size: 1.1em;
+            margin: 20px 0;
+            line-height: 1.6;
+        }
+
+        .mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            gap: 10px;
+            z-index: 500;
+        }
+
+        @media (max-width: 768px) {
+            .game-screen {
+                grid-template-columns: 1fr;
+                padding: 10px;
+            }
+
+            .start-screen h1 {
+                font-size: 2em;
+            }
+
+            .panel {
+                padding: 15px;
+            }
+
+            .mobile-controls {
+                display: flex;
+            }
+        }
+
+        .location-nav {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .location-btn {
+            padding: 10px;
+            font-size: 0.9em;
+            background: linear-gradient(45deg, #1a4d7a, #0d2a4d);
+            border: 2px solid #00bfff;
+            color: #00bfff;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+        }
+
+        .location-btn:hover {
+            box-shadow: 0 0 15px #00bfff;
+            transform: scale(1.02);
+        }
+
+        .location-btn.active {
+            background: linear-gradient(45deg, #ff1744, #d32f2f);
+            border-color: #ff1744;
+            color: #fff;
+            box-shadow: 0 0 15px #ff1744;
+        }
+
+        .hint-box {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid #ffc107;
+            padding: 10px;
+            margin: 10px 0;
+            color: #ffc107;
+            font-size: 0.85em;
+            border-radius: 3px;
+        }
+
+        .danger-text {
+            color: #ff1744;
+            font-weight: bold;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 49%, 100% { opacity: 1; }
+            50%, 99% { opacity: 0.5; }
+        }
+
+        .scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .scrollbar::-webkit-scrollbar-track {
+            background: rgba(46, 255, 0, 0.05);
+        }
+
+        .scrollbar::-webkit-scrollbar-thumb {
+            background: #2eff00;
+            border-radius: 4px;
+        }
+
+        .scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #00ff88;
+        }
+
+        .panel {
+            scrollbar-color: #2eff00 rgba(46, 255, 0, 0.05);
+            scrollbar-width: thin;
+        }
+
+        .terminal-blink {
+            animation: terminal-blink 1s steps(1) infinite;
+        }
+
+        @keyframes terminal-blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="scanlines"></div>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="screen">
+        <div class="start-screen flicker">
+            <h1>WHISPERS IN THE DARK</h1>
+            <p style="color: #888; font-size: 0.9em;">█ PSYCHOLOGICAL HORROR DETECTIVE ▌</p>
+            <div class="subtitle">
+                You inherit your grandfather's mansion. Strange events plague your dreams.<br>
+                Solve puzzles. Find artifacts. Uncover the truth.<br>
+                <span class="danger-text">But be careful... something doesn't want to be found.</span>
+            </div>
+            <p style="color: #666; margin-top: 40px; font-size: 0.85em;">
+                "In the darkness between moments, whispers call your name..."
+            </p>
+            <button onclick="startGame()" style="margin-top: 40px; width: 200px;">ENTER THE MANSION</button>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="gameScreen" class="screen hidden">
+        <div class="game-screen">
+            <!-- Left Panel - Location & Puzzles -->
+            <div class="panel scrollbar">
+                <h2>▮ LOCATION LOG</h2>
+                
+                <div class="location-title" id="locationTitle">The Study</div>
+                <div class="location-description" id="locationDesc"></div>
+                
+                <div class="atmosphere" id="atmosphere"></div>
+
+                <div id="puzzleSection" style="margin-top: 20px;"></div>
+
+                <div class="location-nav">
+                    <button class="location-btn active" onclick="goToLocation(0)">THE STUDY</button>
+                    <button class="location-btn" onclick="goToLocation(1)">THE LIBRARY</button>
+                    <button class="location-btn" onclick="goToLocation(2)">THE BASEMENT</button>
+                    <button class="location-btn" onclick="goToLocation(3)">THE MIRROR ROOM</button>
+                </div>
+            </div>
+
+            <!-- Right Panel - Inventory & Stats -->
+            <div class="panel scrollbar">
+                <h2>▮ DETECTIVE'S LOG</h2>
+                
+                <div class="stats">
+                    <div class="stat-box">
+                        <div class="stat-label">PUZZLES SOLVED</div>
+                        <div class="stat-value" id="puzzleSolvedCount">0/8</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">ARTIFACTS FOUND</div>
+                        <div class="stat-value" id="artifactCount">0/5</div>
+                    </div>
+                </div>
+
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+
+                <h3 style="color: #00bfff; margin-top: 20px; margin-bottom: 10px;">COLLECTED ARTIFACTS:</h3>
+                <div class="inventory-list" id="inventory">
+                    <div style="color: #888; text-align: center; padding: 20px;">
+                        Empty...
+                    </div>
+                </div>
+
+                <h3 style="color: #ffff00; margin-top: 20px; margin-bottom: 10px;">OBSERVATIONS:</h3>
+                <div class="inventory-list" id="notes">
+                    <div style="color: #888; text-align: center; padding: 10px;">
+                        [Waiting for clues...]
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="screen hidden">
+        <div class="game-over-screen flicker">
+            <h1 id="gameOverTitle">TRUTH REVEALED</h1>
+            
+            <div class="end-stats">
+                <p>✓ Puzzles Solved: <span id="finalPuzzles">0</span>/8</p>
+                <p>✓ Artifacts Found: <span id="finalArtifacts">0</span>/5</p>
+                <p style="margin-top: 15px; border-top: 1px solid #2eff00; padding-top: 10px;">
+                    Investigation Complete: <span id="finalPercentage">0</span>%
+                </p>
+            </div>
+
+            <div class="ending-text" id="endingText"></div>
+
+            <button onclick="location.reload()" style="margin-top: 30px; width: 200px;">RETURN TO MANSION</button>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div id="notification" style="display: none;"></div>
+
+    <script>
+        // Game Data
+        const locations = [
+            {
+                id: 0,
+                name: "THE STUDY",
+                description: "Your grandfather's study. Dusty bookshelves line the walls. On his mahogany desk, papers scattered about yellowed photographs and cryptic notes.",
+                atmosphere: "🕯️ A faint smell of old tobacco and lavender... Is that breathing you hear?",
+                puzzle: {
+                    type: "logic",
+                    question: "Your grandfather's diary reads: 'The answer lies where light fears to go, where three candles burn as one.' What room is this?",
+                    hints: [
+                        "Think about rooms with multiple light sources",
+                        "Where would multiple candles be necessary?",
+                        "A place of darkness and knowledge..."
+                    ],
+                    answers: ["basement", "the basement", "cellar", "crypt"],
+                    artifact: "SILVER LOCKET"
+                }
+            },
+            {
+                id: 1,
+                name: "THE LIBRARY",
+                description: "An endless cathedral of books. Spines in faded gold lettering. A leather reading chair faces the fireplace, and beside it, a small table with a locked wooden box.",
+                atmosphere: "🕯️ The air grows cold. You feel watched. Books rearrange themselves when you're not looking...",
+                puzzle: {
+                    type: "sequence",
+                    question: "On the table you find a sequence: 2, 6, 12, 20, 30, ? What number completes the pattern?",
+                    hints: [
+                        "Look at the differences: 4, 6, 8, 10...",
+                        "Each number increases by adding 2, 4, 6, 8...",
+                        "Follow the pattern: next difference is 12"
+                    ],
+                    answers: ["42", "42"],
+                    artifact: "ANCIENT JOURNAL"
+                }
+            },
+            {
+                id: 2,
+                name: "THE BASEMENT",
+                description: "Stone walls weep moisture. Chains hang from the ceiling—relics of a forgotten purpose. A pentagram is drawn in ash on the floor, still warm to the touch.",
+                atmosphere: "🕯️ Whispers echo off stone. Shadows move with purpose. Something ancient stirs...",
+                puzzle: {
+                    type: "cipher",
+                    question: "Scratched into the wall: 'WKHDQVZHUOLVHVZKHUHWKHPRRQVKLQHV'. Decode this message (Caesar cipher, shift 3).",
+                    hints: [
+                        "Try shifting letters backwards",
+                        "Each letter represents the one 3 positions before it",
+                        "A=X, B=Y, C=Z pattern..."
+                    ],
+                    answers: ["theanswerlieshwherethemoonshines", "the answer lies where the moon shines"],
+                    artifact: "OBSIDIAN STONE"
+                }
+            },
+            {
+                id: 3,
+                name: "THE MIRROR ROOM",
+                description: "Infinite reflections. Dozens of mirrors reflect not what you see, but what you fear. In the center, an ornate mirror with a frame of black iron and moonstone.",
+                atmosphere: "🕯️ Your reflection moves independently. It smiles. You are not alone...",
+                puzzle: {
+                    type: "mirror",
+                    question: "The central mirror shows this riddle: 'I am not alive, yet I grow; I don't have lungs, yet I need air; I don't have a mouth, yet water kills me. What am I?'",
+                    hints: [
+                        "Think of things that grow in the dark",
+                        "What needs air but isn't alive?",
+                        "Water is its nemesis..."
+                    ],
+                    answers: ["fire", "flame"],
+                    artifact: "MIRROR SHARD"
+                }
+            }
+        ];
+
+        // Game State
+        let gameState = {
+            currentLocation: 0,
+            puzzlesSolved: 0,
+            artifactsFound: [],
+            notes: [],
+            allPuzzlesSolved: false,
+            gameEnded: false
+        };
+
+        const requiredArtifacts = [
+            "SILVER LOCKET",
+            "ANCIENT JOURNAL",
+            "OBSIDIAN STONE",
+            "MIRROR SHARD"
+        ];
+
+        // Audio Context
+        let audioContext;
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            return audioContext;
+        }
+
+        function playSound(frequency, duration, type = 'sine') {
+            try {
+                const ctx = initAudio();
+                const oscillator = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(ctx.destination);
+                
+                oscillator.frequency.value = frequency;
+                oscillator.type = type;
+                
+                gainNode.gain.setValueAtTime(0.3, ctx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+                
+                oscillator.start(ctx.currentTime);
+                oscillator.stop(ctx.currentTime + duration);
+            } catch(e) {
+                console.log("Audio not supported");
+            }
+        }
+
+        function playCorrectSound() {
+            playSound(523, 0.1); // C5
+            setTimeout(() => playSound(659, 0.1), 100); // E5
+            setTimeout(() => playSound(784, 0.2), 200); // G5
+        }
+
+        function playWrongSound() {
+            playSound(200, 0.1, 'sawtooth');
+            setTimeout(() => playSound(150, 0.1, 'sawtooth'), 50);
+        }
+
+        function playArtifactSound() {
+            playSound(880, 0.1); // A5
+            setTimeout(() => playSound(1046, 0.15), 100); // C6
+        }
+
+        // Initialize Game
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            playSound(440, 0.1);
+            loadLocation(0);
+        }
+
+        function loadLocation(id) {
+            gameState.currentLocation = id;
+            const location = locations[id];
+
+            document.getElementById('locationTitle').textContent = location.name;
+            document.getElementById('locationDesc').textContent = location.description;
+            document.getElementById('atmosphere').textContent = location.atmosphere;
+
+            // Update location buttons
+            document.querySelectorAll('.location-btn').forEach((btn, idx) => {
+                btn.classList.toggle('active', idx === id);
+            });
+
+            // Load puzzle
+            const puzzleSection = document.getElementById('puzzleSection');
+            puzzleSection.innerHTML = '';
+
+            if (!gameState.artifactsFound.includes(location.puzzle.artifact)) {
+                const puzzleHTML = `
+                    <div class="puzzle-container">
+                        <div class="puzzle-title">⚠️ PUZZLE:</div>
+                        <div class="puzzle-text">${location.puzzle.question}</div>
+                        <input type="text" class="puzzle-input" id="puzzleInput" placeholder="Enter your answer..." />
+                        <div class="button-group">
+                            <button onclick="solvePuzzle()">SUBMIT ANSWER</button>
+                            <button onclick="showHint()">REQUEST HINT</button>
+                        </div>
+                        <div id="hintBox"></div>
+                    </div>
+                `;
+                puzzleSection.innerHTML = puzzleHTML;
+                
+                // Allow Enter key to submit
+                document.getElementById('puzzleInput').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') solvePuzzle();
+                });
+            } else {
+                puzzleSection.innerHTML = `
+                    <div class="puzzle-container" style="background: rgba(46, 255, 0, 0.15); border-color: #2eff00;">
+                        <div class="puzzle-title" style="color: #2eff00;">✓ PUZZLE SOLVED</div>
+                        <div class="artifact">🔮 ${location.puzzle.artifact}</div>
+                    </div>
+                `;
+            }
+        }
+
+        function goToLocation(id) {
+            loadLocation(id);
+        }
+
+        let currentHintIndex = 0;
+
+        function showHint() {
+            const location = locations[gameState.currentLocation];
+            const hints = location.puzzle.hints;
+            
+            if (currentHintIndex >= hints.length) {
+                currentHintIndex = 0;
+            }
+            
+            const hintBox = document.getElementById('hintBox');
+            if (hintBox) {
+                hintBox.innerHTML = `<div class="hint-box">💡 HINT: ${hints[currentHintIndex]}</div>`;
+                currentHintIndex++;
+            }
+        }
+
+        function solvePuzzle() {
+            const input = document.getElementById('puzzleInput').value.toLowerCase().trim();
+            const location = locations[gameState.currentLocation];
+            const puzzle = location.puzzle;
+
+            if (puzzle.answers.some(answer => answer.toLowerCase() === input)) {
+                // Correct answer
+                playCorrectSound();
+                playArtifactSound();
+                
+                gameState.artifactsFound.push(puzzle.artifact);
+                gameState.puzzlesSolved++;
+                currentHintIndex = 0;
+                
+                addNotice(`ARTIFACT DISCOVERED: ${puzzle.artifact}!`);
+                
+                updateUI();
+                loadLocation(gameState.currentLocation);
+
+                // Check win condition
+                checkWinCondition();
+            } else {
+                playWrongSound();
+                showNotification("INCORRECT... The mansion grows darker.");
+            }
+        }
+
+        function checkWinCondition() {
+            const allArtifactsFound = requiredArtifacts.every(artifact => 
+                gameState.artifactsFound.includes(artifact)
+            );
+
+            if (allArtifactsFound && gameState.puzzlesSolved >= 4) {
+                endGame(true);
+            } else if (gameState.puzzlesSolved >= 8) {
+                endGame(true);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('puzzleSolvedCount').textContent = `${gameState.puzzlesSolved}/8`;
+            document.getElementById('artifactCount').textContent = `${gameState.artifactsFound.length}/5`;
+            
+            const progress = ((gameState.puzzlesSolved / 8) * 100);
+            document.getElementById('progressFill').style.width = progress + '%';
+
+            // Update inventory
+            const inventory = document.getElementById('inventory');
+            if (gameState.artifactsFound.length > 0) {
+                inventory.innerHTML = gameState.artifactsFound.map(artifact => 
+                    `<div class="artifact">✨ ${artifact}</div>`
+                ).join('');
+            } else {
+                inventory.innerHTML = '<div style="color: #888; text-align: center; padding: 20px;">Empty...</div>';
+            }
+
+            // Update notes
+            const notes = document.getElementById('notes');
+            if (gameState.notes.length > 0) {
+                notes.innerHTML = gameState.notes.map(note => 
+                    `<div class="inventory-item">${note}</div>`
+                ).join('');
+            }
+        }
+
+        function addNotice(text) {
+            gameState.notes.unshift(text);
+            if (gameState.notes.length > 8) {
+                gameState.notes.pop();
+            }
+        }
+
+        function showNotification(message, success = false) {
+            const notif = document.getElementById('notification');
+            notif.textContent = message;
+            notif.className = success ? 'notification success' : 'notification';
+            notif.style.display = 'block';
+
+            setTimeout(() => {
+                notif.style.display = 'none';
+            }, 3000);
+        }
+
+        function endGame(won) {
+            if (gameState.gameEnded) return;
+            gameState.gameEnded = true;
+
+            const percentage = Math.min(100, Math.round((gameState.puzzlesSolved / 8) * 100));
+            let ending = "";
+
+            if (gameState.puzzlesSolved >= 8 && gameState.artifactsFound.length >= 4) {
+                document.getElementById('gameOverTitle').textContent = "THE TRUTH EMERGES";
+                ending = `You have uncovered the mansion's deepest secrets. Your grandfather's warnings were real. 
+                         The artifacts now rest safely in your hands. But you know you'll be back...
+                         Some doors, once opened, can never truly be closed.`;
+            } else if (gameState.puzzlesSolved >= 6) {
+                document.getElementById('gameOverTitle').textContent = "PARTIAL AWAKENING";
+                ending = `You've learned much, but not everything. The mansion guards its secrets jealously.
+                         The whispers fade... but only until you sleep again.`;
+            } else {
+                document.getElementById('gameOverTitle').textContent = "THE DARKNESS CALLS";
+                ending = `Your investigation has barely scratched the surface. 
+                         The whispers grow louder, more insistent. 
+                         You cannot escape what you do not understand.`;
+            }
+
+            document.getElementById('finalPuzzles').textContent = gameState.puzzlesSolved;
+            document.getElementById('finalArtifacts').textContent = gameState.artifactsFound.length;
+            document.getElementById('finalPercentage').textContent = percentage;
+            document.getElementById('endingText').textContent = ending;
+
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+
+            playSound(220, 2);
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            console.log("Game loaded. Press 'ENTER THE MANSION' to begin...");
+        });
+    </script>
+</body>
+</html>
